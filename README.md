@@ -16,9 +16,12 @@ Prêt pour la **réforme française 2026 de la facturation électronique B2B**, 
 ## ✨ Fonctionnalités Clés
 
 - 📄 **Conformité Factur-X / EN 16931** : Génère un document PDF/A-3 embarquant automatiquement le schéma XML obligatoire (`factur-x.xml` conforme UN/CEFACT CII).
+- 💾 **Export Direct XML Factur-X** : Téléchargez directement le fichier XML brut `factur-x.xml` pour vos intégrations ou vos outils comptables.
+- 💾 **Persistance Locale du Profil Émetteur** : Mémorisation automatique et 100% locale (navigateur `localStorage`) de vos coordonnées d'entreprise (nom, SIRET, adresse, IBAN, mentions) sans jamais avoir à les retaper.
 - 👤 **Support Particuliers (B2C) & Entreprises (B2B)** : Basculez en 1 clic entre facturation B2B et facturation B2C (omission automatique des SIRET/TVA non applicables aux particuliers).
 - 🌍 **Factures Internationales & Multi-Devises** : Prise en charge des devises EUR (€), USD ($), GBP (£), CHF et des identifiants fiscaux étrangers pour vos clients hors de France.
 - 🏦 **Coordonnées Bancaires & Mentions Légales** : Intègre les champs IBAN/BIC dans le XML et le PDF, ainsi que les mentions obligatoires françaises (pénalités de retard, indemnité forfaitaire de 40 € pour frais de recouvrement, escompte, option TVA sur les débits, motifs d'exonération de TVA).
+- 🏛️ **Chorus Pro & Marchés Publics (B2G)** : Prise en charge native de l'Engagement Juridique (EJ), du Code Service Exécutant, guide interactif anti-rejet et module de télétransmission directe via Cloudflare Worker proxy (`chorus-worker/`).
 - 🔒 **Confidentialité Totale (100% Côté Client)** : La création du PDF et du XML s'effectue localement en JavaScript. Zéro serveur, zéro traqueur.
 - ⚡ **Support WebMCP (Model Context Protocol)** : Intègre un serveur MCP natif au navigateur permettant aux agents IA (Claude, ChatGPT, Chrome AI) de pré-remplir, valider ou générer des factures via `window.mcp` et `postMessage`.
 - 🌐 **Multilingue (FR / EN)** : Interface et factures générables en Français (par défaut) et en Anglais.
@@ -49,8 +52,9 @@ Prêt pour la **réforme française 2026 de la facturation électronique B2B**, 
 - Format **Factur-X / EN 16931** (PDF/A-3 hybride avec XML UN/CEFACT D16B).
 - **Numéro d'Engagement Juridique (EJ) / Bon de commande** : encodé dans `<ram:BuyerOrderReferencedDocument><ram:IssuerAssignedID>` (BT-13).
 - **Code Service Exécutant** : encodé dans `<ram:BuyerTradeParty><ram:DefinedTradeContact><ram:DepartmentName>`.
-- **Guide interactif dans l'application** : accessible via le bouton `🏛️ Chorus Pro` avec tutoriel en 5 étapes et liste anti-rejet.
-- **Feuille de route API** : consultez [`CHORUS_PRO_INTEGRATION_PLAN.md`](./CHORUS_PRO_INTEGRATION_PLAN.md) pour le plan d'automatisation via proxy Cloudflare Worker et API PISTE.
+- **Transmission directe Chorus Pro (API / Cloudflare Worker)** : module intégré permettant de transmettre la facture directement via le proxy Cloudflare Worker (`chorus-worker/`) ou de tester en mode simulation bac à sable.
+- **Guide interactif dans l'application** : accessible via le bouton `🏛️ Chorus Pro` avec tutoriel en 5 étapes, checklist anti-rejet et interface de télétransmission.
+- **Documentation d'intégration API** : consultez [`CHORUS_PRO_GUIDE.md`](./CHORUS_PRO_GUIDE.md) (guide pratique & explications EJ/Code Service/PISTE), [`CHORUS_PRO_INTEGRATION_PLAN.md`](./CHORUS_PRO_INTEGRATION_PLAN.md) et [`chorus-worker/README.md`](./chorus-worker/README.md).
 
 ### 📥 Comment déposer sur Chorus Pro :
 1. Renseignez votre facture avec le SIRET de l'administration publique, l'EJ et le Code Service.

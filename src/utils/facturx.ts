@@ -1,5 +1,5 @@
 import type { Invoice } from '../types.ts';
-import { calculateSubtotal } from './calc.ts';
+import { calculateSubtotal, calculateVatBreakdown, calculateVat, calculateTotal } from './calc.ts';
 
 export function generateFacturXXml(invoice: Invoice): string {
   const currency = invoice.currency || 'EUR';
@@ -18,16 +18,10 @@ export function generateFacturXXml(invoice: Invoice): string {
 
   const termsDescription = termsParts.join(' | ');
 
-  const vatBreakdown = invoice.items.reduce((map, item) => {
-    const prev = map.get(item.vatRate) ?? { basis: 0, amount: 0 };
-    const net = item.quantity * item.unitPrice;
-    map.set(item.vatRate, {
-      basis: prev.basis + net,
-      amount: prev.amount + net * (item.vatRate / 100),
-    });
-    return map;
-  }, new Map<number, { basis: number; amount: number }>());
-  const taxTotal = [...vatBreakdown.values()].reduce((sum, group) => sum + Number(group.amount.toFixed(2)), 0);
+  const vatBreakdown = calculateVatBreakdown(invoice.items);
+  const taxTotal = calculateVat(invoice.items);
+  const subtotal = calculateSubtotal(invoice.items);
+  const grandTotal = calculateTotal(invoice.items);
 
   const lineItems = invoice.items.map((item, index) => `
     <ram:IncludedSupplyChainTradeLineItem>
@@ -161,11 +155,11 @@ export function generateFacturXXml(invoice: Invoice): string {
         </ram:DueDateDateTime>
       </ram:SpecifiedTradePaymentTerms>
       <ram:SpecifiedTradeSettlementHeaderMonetarySummation>
-        <ram:LineTotalAmount>${calculateSubtotal(invoice.items).toFixed(2)}</ram:LineTotalAmount>
-        <ram:TaxBasisTotalAmount>${calculateSubtotal(invoice.items).toFixed(2)}</ram:TaxBasisTotalAmount>
+        <ram:LineTotalAmount>${subtotal.toFixed(2)}</ram:LineTotalAmount>
+        <ram:TaxBasisTotalAmount>${subtotal.toFixed(2)}</ram:TaxBasisTotalAmount>
         <ram:TaxTotalAmount currencyID="${currency}">${taxTotal.toFixed(2)}</ram:TaxTotalAmount>
-        <ram:GrandTotalAmount>${(calculateSubtotal(invoice.items) + taxTotal).toFixed(2)}</ram:GrandTotalAmount>
-        <ram:DuePayableAmount>${(calculateSubtotal(invoice.items) + taxTotal).toFixed(2)}</ram:DuePayableAmount>
+        <ram:GrandTotalAmount>${grandTotal.toFixed(2)}</ram:GrandTotalAmount>
+        <ram:DuePayableAmount>${grandTotal.toFixed(2)}</ram:DuePayableAmount>
       </ram:SpecifiedTradeSettlementHeaderMonetarySummation>
     </ram:ApplicableHeaderTradeSettlement>
   </rsm:SupplyChainTradeTransaction>

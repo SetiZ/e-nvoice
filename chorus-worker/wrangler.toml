@@ -1,0 +1,16 @@
+name = "e-nvoice-chorus-proxy"
+main = "src/index.ts"
+compatibility_date = "2024-09-01"
+
+[vars]
+ENVIRONMENT = "production"
+# Endpoints par défaut PISTE AIFE
+CHORUS_TOKEN_URL = "https://sandbox-api.piste.gouv.fr/oauth/token"
+CHORUS_API_BASE_URL = "https://sandbox-api.piste.gouv.fr/cpro/factures/v1"
+CORS_ORIGIN = "https://e-nvoice.pages.dev"
+ALLOW_MOCK_FALLBACK = "true"
+
+# KV namespace pour le cache des tokens d'authentification OAuth2 (optionnel, fallbacks en mémoire si non configuré)
+# [[kv_namespaces]]
+# binding = "TOKEN_KV"
+# id = "<VOTRE_KV_ID>"
