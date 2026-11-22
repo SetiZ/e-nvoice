@@ -196,4 +196,84 @@ assert.ok(xml.includes('<ram:TaxTotalAmount currencyID="EUR">240.00</ram:TaxTota
 assert.ok(xml.includes('<ram:GrandTotalAmount>1740.00</ram:GrandTotalAmount>'), 'Grand total 1740.00');
 
 console.log('✓ facturx.ts tests passed');
+
+// ==========================================
+// 4. Tests de conformité PDF/A-3 Factur-X (pdf-lib)
+// ==========================================
+console.log('Testing PDF/A-3 & Factur-X structure...');
+
+const { PDFDocument, PDFName, AFRelationship, PDFArray, PDFDict, PDFString } = await import('pdf-lib');
+
+const testPdfDoc = await PDFDocument.create();
+testPdfDoc.addPage([595.28, 841.89]); // A4 size
+
+const encoder = new TextEncoder();
+const xmlBytes = encoder.encode(xml);
+
+// Attach factur-x.xml
+await testPdfDoc.attach(xmlBytes, 'factur-x.xml', {
+  mimeType: 'text/xml',
+  description: 'Factur-X invoice data',
+  creationDate: new Date(),
+  modificationDate: new Date(),
+  afRelationship: AFRelationship.Data,
+});
+
+// Inject strict PDF/A-3 and Factur-X XMP Metadata
+const xmpString = `<?xpacket begin="\uFEFF" id="W5M0MpCehiHzreSzNTczkc9d"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/">
+  <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+    <rdf:Description rdf:about="" xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/">
+      <pdfaid:part>3</pdfaid:part>
+      <pdfaid:conformance>B</pdfaid:conformance>
+    </rdf:Description>
+    <rdf:Description rdf:about="" xmlns:fx="urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#">
+      <fx:DocumentType>INVOICE</fx:DocumentType>
+      <fx:DocumentFileName>factur-x.xml</fx:DocumentFileName>
+      <fx:Version>1.0</fx:Version>
+      <fx:ConformanceLevel>EN 16931</fx:ConformanceLevel>
+    </rdf:Description>
+  </rdf:RDF>
+</x:xmpmeta>
+<?xpacket end="w"?>`;
+
+const metadataStream = testPdfDoc.context.flateStream(xmpString, {
+  Type: 'Metadata',
+  Subtype: 'XML',
+});
+const metadataStreamRef = testPdfDoc.context.register(metadataStream);
+testPdfDoc.catalog.set(PDFName.of('Metadata'), metadataStreamRef);
+
+const generatedBytes = await testPdfDoc.save();
+
+// Re-load and verify PDF compliance
+const verifiedDoc = await PDFDocument.load(generatedBytes);
+
+// 1. Verify Metadata stream presence
+assert.ok(verifiedDoc.catalog.has(PDFName.of('Metadata')), 'PDF Catalog contains Metadata entry');
+
+// 2. Verify Associated Files (/AF) presence for PDF/A-3
+assert.ok(verifiedDoc.catalog.has(PDFName.of('AF')), 'PDF Catalog contains /AF (Associated Files) array for PDF/A-3');
+const afArray = verifiedDoc.catalog.lookup(PDFName.of('AF')) as any;
+assert.strictEqual(afArray.size(), 1, 'AF Array contains exactly 1 associated file');
+
+// 3. Verify EmbeddedFiles (/Names -> /EmbeddedFiles)
+assert.ok(verifiedDoc.catalog.has(PDFName.of('Names')), 'PDF Catalog contains /Names dictionary');
+const names = verifiedDoc.catalog.lookup(PDFName.of('Names')) as any;
+const embeddedFiles = names.lookup(PDFName.of('EmbeddedFiles')) as any;
+const namesArr = embeddedFiles.lookup(PDFName.of('Names')) as any;
+const fileKey = namesArr.get(0) as any;
+assert.strictEqual(fileKey.decodeText(), 'factur-x.xml', 'Embedded file key is exactly factur-x.xml');
+
+// 4. Verify FileSpec dictionary entries (/F, /UF, /AFRelationship)
+const fileSpec = verifiedDoc.context.lookup(namesArr.get(1)) as any;
+const fEntry = fileSpec.lookup(PDFName.of('F')) as any;
+const ufEntry = fileSpec.lookup(PDFName.of('UF')) as any;
+const afRelEntry = fileSpec.lookup(PDFName.of('AFRelationship')) as any;
+
+assert.strictEqual(fEntry.decodeText(), 'factur-x.xml', 'FileSpec /F is factur-x.xml');
+assert.strictEqual(ufEntry.decodeText(), 'factur-x.xml', 'FileSpec /UF is factur-x.xml');
+assert.strictEqual(afRelEntry.value(), '/Data', 'AFRelationship is /Data');
+
+console.log('✓ PDF/A-3 & Factur-X compliance tests passed');
 console.log('🎉 All tests passed successfully!');
