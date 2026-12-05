@@ -1,6 +1,7 @@
 import type { Env, SubmitPayload } from './types.ts';
 import { handleSubmit } from './handlers/submit.ts';
 import { handleStatus } from './handlers/status.ts';
+import { handleServices } from './handlers/services.ts';
 
 function createCorsHeaders(origin: string | null, env: Env): HeadersInit {
   const allowedOrigin = env.CORS_ORIGIN || '*';
@@ -61,6 +62,19 @@ export default {
       if (pathname.startsWith('/api/chorus/status/') && request.method === 'GET') {
         const flowId = decodeURIComponent(pathname.replace('/api/chorus/status/', ''));
         const result = await handleStatus(flowId, env);
+        return new Response(JSON.stringify(result), {
+          status: 200,
+          headers: {
+            ...corsHeaders,
+            'Content-Type': 'application/json'
+          }
+        });
+      }
+
+      // Lookup Chorus Pro services by SIRET
+      if (pathname.startsWith('/api/chorus/services/') && request.method === 'GET') {
+        const siret = decodeURIComponent(pathname.replace('/api/chorus/services/', '')).replace(/\s+/g, '');
+        const result = await handleServices(siret, env);
         return new Response(JSON.stringify(result), {
           status: 200,
           headers: {

@@ -719,6 +719,10 @@ input::placeholder, textarea::placeholder {
   animation: spin 0.8s linear infinite;
 }
 
+.spin-icon {
+  animation: spin 0.8s linear infinite;
+}
+
 @keyframes spin {
   to { transform: rotate(360deg); }
 }

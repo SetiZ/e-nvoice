@@ -117,6 +117,22 @@ export const translations = {
     faq5Q: 'How do I use e-nvoice with AI assistants?',
     faq5A: 'e-nvoice exposes a WebMCP server in your browser. AI assistants can use window.mcp.callTool() to generate, validate, or calculate invoices. See the WebMCP modal in the app for platform-specific instructions (Claude, Gemini, ChatGPT, etc.).',
     footerAttribution: 'Created by SetiZ on GitHub',
+    // SIRET Autofill
+    siretLookupBtn: 'Lookup',
+    siretLookupLoading: 'Searching…',
+    siretLookupSuccess: 'Company found! Fields auto-filled.',
+    siretLookupNotFound: 'No company found for this SIRET.',
+    siretLookupError: 'Lookup failed. Check the SIRET or try again.',
+    siretLookupInvalid: 'Enter a valid 14-digit SIRET number.',
+    siretPublicEntity: 'Public entity detected — Chorus Pro fields displayed.',
+    siretInactive: '⚠️ This establishment appears to be closed.',
+    // Chorus Pro Services Lookup
+    servicesLookupBtn: 'Load Services',
+    servicesLookupLoading: 'Loading services…',
+    servicesLookupNone: 'No services found for this structure.',
+    servicesLookupSelect: 'Select a service…',
+    servicesLookupManual: 'Enter manually',
+    purchaseOrderHelp: 'This number is provided by your public client on their purchase order.',
   },
   fr: {
     createInvoice: 'Créer une Facture',
@@ -235,7 +251,23 @@ export const translations = {
     faq4A: 'Oui ! e-nvoice génère des factures Factur-X / EN 16931 entièrement compatibles avec Chorus Pro. Vous pouvez télécharger manuellement le PDF généré sur le portail Chorus Pro, ou le transmettre via leur API ou une PDP (Plateforme de Dématérialisation Partenaire).',
     faq5Q: 'Comment utiliser e-nvoice avec les assistants IA ?',
     faq5A: 'e-nvoice expose un serveur WebMCP directement dans votre navigateur. Les assistants IA peuvent utiliser window.mcp.callTool() pour générer, valider ou calculer des factures. Consultez la modale WebMCP dans l\'application pour des instructions spécifiques par plateforme (Claude, Gemini, ChatGPT, etc.).',
-    footerAttribution: 'Créé par SetiZ sur GitHub'
+    footerAttribution: 'Créé par SetiZ sur GitHub',
+    // SIRET Autofill
+    siretLookupBtn: 'Rechercher',
+    siretLookupLoading: 'Recherche…',
+    siretLookupSuccess: 'Entreprise trouvée ! Champs auto-remplis.',
+    siretLookupNotFound: 'Aucune entreprise trouvée pour ce SIRET.',
+    siretLookupError: 'Échec de la recherche. Vérifiez le SIRET ou réessayez.',
+    siretLookupInvalid: 'Entrez un SIRET valide (14 chiffres).',
+    siretPublicEntity: 'Entité publique détectée — champs Chorus Pro affichés.',
+    siretInactive: '⚠️ Cet établissement semble être fermé.',
+    // Chorus Pro Services Lookup
+    servicesLookupBtn: 'Charger les services',
+    servicesLookupLoading: 'Chargement des services…',
+    servicesLookupNone: 'Aucun service trouvé pour cette structure.',
+    servicesLookupSelect: 'Sélectionner un service…',
+    servicesLookupManual: 'Saisie manuelle',
+    purchaseOrderHelp: 'Ce numéro vous est communiqué par votre client public sur son bon de commande.',
   }
 };
 

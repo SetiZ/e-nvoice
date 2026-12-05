@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { Plus, Trash2, Download, CheckCircle, Globe, Cpu, HelpCircle, Building2, User, Landmark, ShieldCheck, FileCode, RotateCcw, Send, AlertCircle, ExternalLink } from 'lucide-react';
+import { useState, useEffect, useCallback } from 'react';
+import { Plus, Trash2, Download, CheckCircle, Globe, Cpu, HelpCircle, Building2, User, Landmark, ShieldCheck, FileCode, RotateCcw, Send, AlertCircle, ExternalLink, Search, Loader2 } from 'lucide-react';
 import type { Invoice, Party, LineItem } from './types.ts';
 import { calculateSubtotal, calculateVat, calculateTotal } from './utils/calc.ts';
 import { translations, type Language } from './i18n.ts';
@@ -7,6 +7,7 @@ import { WEBMCP_TOOLS } from './utils/webMcp.ts';
 import { generateFacturXXml } from './utils/facturx.ts';
 import { validateInvoiceData } from './utils/invoiceValidation.ts';
 import { submitToChorusPro, type ChorusSubmitResponse } from './utils/chorusClient.ts';
+import { lookupSiret, type CompanyInfo } from './utils/siretLookup.ts';
 import './index.css';
 
 // Lazy load PDF generator - libraries will be in separate chunk
@@ -98,6 +99,16 @@ function App() {
   const [lang, setLang] = useState<Language>('fr');
   const t = translations[lang];
 
+  // SIRET Autofill state
+  const [siretLoading, setSiretLoading] = useState(false);
+  const [siretMessage, setSiretMessage] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
+  const [buyerCompanyInfo, setBuyerCompanyInfo] = useState<CompanyInfo | null>(null);
+
+  // Chorus Pro Services lookup state
+  const [chorusServices, setChorusServices] = useState<Array<{ code: string; label: string }>>([]);
+  const [servicesLoading, setServicesLoading] = useState(false);
+  const [serviceInputMode, setServiceInputMode] = useState<'select' | 'manual'>('select');
+
   // Auto-save seller profile to localStorage
   useEffect(() => {
     try {
@@ -168,6 +179,85 @@ function App() {
         ...prev,
         seller: { ...initialParty, country: 'FR' }
       }));
+    }
+  };
+
+  // SIRET Autofill — lookup buyer company info
+  const handleSiretLookup = useCallback(async () => {
+    const siret = (invoice.buyer.siret || '').replace(/\s+/g, '');
+    if (siret.length !== 14 || !/^\d{14}$/.test(siret)) {
+      setSiretMessage({ type: 'error', text: t.siretLookupInvalid });
+      return;
+    }
+
+    setSiretLoading(true);
+    setSiretMessage(null);
+    setBuyerCompanyInfo(null);
+    setChorusServices([]);
+
+    try {
+      const info = await lookupSiret(siret);
+      if (!info) {
+        setSiretMessage({ type: 'error', text: t.siretLookupNotFound });
+        return;
+      }
+
+      setBuyerCompanyInfo(info);
+
+      // Autofill buyer fields
+      setInvoice(prev => ({
+        ...prev,
+        buyer: {
+          ...prev.buyer,
+          name: info.name || prev.buyer.name,
+          address: info.address || prev.buyer.address,
+          city: info.city || prev.buyer.city,
+          zip: info.zip || prev.buyer.zip,
+          country: info.country || prev.buyer.country || 'FR',
+          vatNumber: info.vatNumber || prev.buyer.vatNumber || '',
+        },
+      }));
+
+      let msg = t.siretLookupSuccess;
+      if (!info.active) {
+        msg += ' ' + t.siretInactive;
+      }
+      if (info.isPublicEntity) {
+        msg += ' ' + t.siretPublicEntity;
+      }
+      setSiretMessage({ type: info.active ? 'success' : 'info', text: msg });
+
+      // If public entity, auto-load Chorus Pro services via the Worker
+      if (info.isPublicEntity && chorusWorkerUrl) {
+        await loadChorusServices(siret);
+      }
+    } catch {
+      setSiretMessage({ type: 'error', text: t.siretLookupError });
+    } finally {
+      setSiretLoading(false);
+    }
+  }, [invoice.buyer.siret, chorusWorkerUrl, t]);
+
+  // Load Chorus Pro services for a public entity SIRET
+  const loadChorusServices = async (siret: string) => {
+    if (!chorusWorkerUrl) return;
+    setServicesLoading(true);
+    try {
+      const cleanUrl = chorusWorkerUrl.replace(/\/+$/, '');
+      const res = await fetch(`${cleanUrl}/api/chorus/services/${encodeURIComponent(siret)}`);
+      if (!res.ok) {
+        console.warn('Services lookup failed:', res.status);
+        return;
+      }
+      const data = await res.json();
+      if (data.services && data.services.length > 0) {
+        setChorusServices(data.services);
+        setServiceInputMode('select');
+      }
+    } catch (err) {
+      console.warn('Services lookup error:', err);
+    } finally {
+      setServicesLoading(false);
     }
   };
 
@@ -458,7 +548,61 @@ function App() {
               <>
                 <div className="form-group">
                   <label htmlFor="buyer-siret">{t.siret}</label>
-                  <input id="buyer-siret" type="text" value={invoice.buyer.siret || ''} onChange={e => handleBuyerChange('siret', e.target.value)} placeholder="French 14-digit SIRET" />
+                  <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'stretch' }}>
+                    <input
+                      id="buyer-siret"
+                      type="text"
+                      value={invoice.buyer.siret || ''}
+                      onChange={e => handleBuyerChange('siret', e.target.value)}
+                      placeholder="French 14-digit SIRET"
+                      style={{ flex: 1 }}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={handleSiretLookup}
+                      disabled={siretLoading}
+                      title={t.siretLookupBtn}
+                      style={{ padding: '0.4rem 0.75rem', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: '0.35rem' }}
+                    >
+                      {siretLoading ? (
+                        <><Loader2 size={14} className="spin-icon" /> {t.siretLookupLoading}</>
+                      ) : (
+                        <><Search size={14} /> {t.siretLookupBtn}</>
+                      )}
+                    </button>
+                  </div>
+                  {siretMessage && (
+                    <div
+                      style={{
+                        marginTop: '0.4rem',
+                        fontSize: '0.82rem',
+                        padding: '0.4rem 0.6rem',
+                        borderRadius: '0.35rem',
+                        background: siretMessage.type === 'success'
+                          ? 'rgba(52, 211, 153, 0.1)'
+                          : siretMessage.type === 'info'
+                          ? 'rgba(59, 130, 246, 0.1)'
+                          : 'rgba(239, 68, 68, 0.1)',
+                        color: siretMessage.type === 'success'
+                          ? '#34d399'
+                          : siretMessage.type === 'info'
+                          ? '#93c5fd'
+                          : '#f87171',
+                        border: `1px solid ${
+                          siretMessage.type === 'success'
+                            ? 'rgba(52, 211, 153, 0.3)'
+                            : siretMessage.type === 'info'
+                            ? 'rgba(59, 130, 246, 0.3)'
+                            : 'rgba(239, 68, 68, 0.3)'
+                        }`,
+                      }}
+                    >
+                      {siretMessage.type === 'success' && <CheckCircle size={13} style={{ display: 'inline', verticalAlign: 'middle', marginRight: 4 }} />}
+                      {siretMessage.type === 'error' && <AlertCircle size={13} style={{ display: 'inline', verticalAlign: 'middle', marginRight: 4 }} />}
+                      {siretMessage.text}
+                    </div>
+                  )}
                 </div>
                 <div className="form-group">
                   <label htmlFor="buyer-vat">{t.vatNumber}</label>
@@ -475,7 +619,7 @@ function App() {
 
             {/* Chorus Pro / B2G optional fields */}
             {invoice.buyerType === 'business' && (
-              <details className="chorus-pro-details" style={{ marginTop: '1rem' }}>
+              <details className="chorus-pro-details" open={buyerCompanyInfo?.isPublicEntity || false} style={{ marginTop: '1rem' }}>
                 <summary style={{ cursor: 'pointer', color: '#34d399', fontWeight: 600, fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                   <Landmark size={16} /> {t.chorusProSection}
                 </summary>
@@ -483,10 +627,64 @@ function App() {
                   <div className="form-group">
                     <label htmlFor="purchase-order">{t.purchaseOrder}</label>
                     <input id="purchase-order" type="text" value={invoice.purchaseOrder || ''} onChange={e => handleInvoiceChange('purchaseOrder', e.target.value)} placeholder={t.purchaseOrderPlaceholder} />
+                    <p style={{ fontSize: '0.78rem', color: 'var(--text-tertiary)', marginTop: '0.3rem', fontStyle: 'italic' }}>
+                      {t.purchaseOrderHelp}
+                    </p>
                   </div>
                   <div className="form-group">
                     <label htmlFor="service-code">{t.serviceCode}</label>
-                    <input id="service-code" type="text" value={invoice.serviceCode || ''} onChange={e => handleInvoiceChange('serviceCode', e.target.value)} placeholder={t.serviceCodePlaceholder} />
+                    {chorusServices.length > 0 && serviceInputMode === 'select' ? (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                        <select
+                          id="service-code"
+                          value={invoice.serviceCode || ''}
+                          onChange={e => handleInvoiceChange('serviceCode', e.target.value)}
+                          style={{ width: '100%' }}
+                        >
+                          <option value="">{t.servicesLookupSelect}</option>
+                          {chorusServices.map(s => (
+                            <option key={s.code} value={s.code}>{s.code} — {s.label}</option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          onClick={() => setServiceInputMode('manual')}
+                          style={{ fontSize: '0.78rem', padding: '0.2rem 0.5rem', alignSelf: 'flex-start' }}
+                        >
+                          {t.servicesLookupManual}
+                        </button>
+                      </div>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                        <input id="service-code" type="text" value={invoice.serviceCode || ''} onChange={e => handleInvoiceChange('serviceCode', e.target.value)} placeholder={t.serviceCodePlaceholder} />
+                        {buyerCompanyInfo?.isPublicEntity && chorusWorkerUrl && !servicesLoading && chorusServices.length === 0 && (
+                          <button
+                            type="button"
+                            className="btn btn-secondary"
+                            onClick={() => loadChorusServices(invoice.buyer.siret || '')}
+                            style={{ fontSize: '0.78rem', padding: '0.25rem 0.6rem', alignSelf: 'flex-start', display: 'flex', alignItems: 'center', gap: '0.3rem' }}
+                          >
+                            <Search size={12} /> {t.servicesLookupBtn}
+                          </button>
+                        )}
+                        {servicesLoading && (
+                          <span style={{ fontSize: '0.8rem', color: '#93c5fd', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                            <Loader2 size={13} className="spin-icon" /> {t.servicesLookupLoading}
+                          </span>
+                        )}
+                        {chorusServices.length > 0 && serviceInputMode === 'manual' && (
+                          <button
+                            type="button"
+                            className="btn btn-secondary"
+                            onClick={() => setServiceInputMode('select')}
+                            style={{ fontSize: '0.78rem', padding: '0.2rem 0.5rem', alignSelf: 'flex-start' }}
+                          >
+                            {lang === 'fr' ? 'Voir la liste' : 'Show list'}
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               </details>
