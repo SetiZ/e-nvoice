@@ -1,7 +1,7 @@
 # Chorus Pro API Integration Plan for e-nvoice
 
-> **Status**: Draft  
-> **Last Updated**: 2026-09-02  
+> **Status**: In Progress (Phase 2 & 3 Implemented: Cloudflare Worker proxy in `chorus-worker/` & frontend direct transmission UI)  
+> **Last Updated**: 2026-11-22  
 > **Author**: Integration Planning  
 > **Target**: Add direct Chorus Pro submission capability to e-nvoice
 
