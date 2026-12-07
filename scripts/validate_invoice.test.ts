@@ -202,7 +202,7 @@ console.log('✓ facturx.ts tests passed');
 // ==========================================
 console.log('Testing PDF/A-3 & Factur-X structure...');
 
-const { PDFDocument, PDFName, AFRelationship, PDFArray, PDFDict, PDFString } = await import('pdf-lib');
+const { PDFDocument, PDFName, AFRelationship, PDFArray, PDFDict, PDFString, PDFHexString } = await import('pdf-lib');
 
 const testPdfDoc = await PDFDocument.create();
 testPdfDoc.addPage([595.28, 841.89]); // A4 size
@@ -254,22 +254,22 @@ assert.ok(verifiedDoc.catalog.has(PDFName.of('Metadata')), 'PDF Catalog contains
 
 // 2. Verify Associated Files (/AF) presence for PDF/A-3
 assert.ok(verifiedDoc.catalog.has(PDFName.of('AF')), 'PDF Catalog contains /AF (Associated Files) array for PDF/A-3');
-const afArray = verifiedDoc.catalog.lookup(PDFName.of('AF')) as any;
+const afArray = verifiedDoc.catalog.lookup(PDFName.of('AF'), PDFArray);
 assert.strictEqual(afArray.size(), 1, 'AF Array contains exactly 1 associated file');
 
 // 3. Verify EmbeddedFiles (/Names -> /EmbeddedFiles)
 assert.ok(verifiedDoc.catalog.has(PDFName.of('Names')), 'PDF Catalog contains /Names dictionary');
-const names = verifiedDoc.catalog.lookup(PDFName.of('Names')) as any;
-const embeddedFiles = names.lookup(PDFName.of('EmbeddedFiles')) as any;
-const namesArr = embeddedFiles.lookup(PDFName.of('Names')) as any;
-const fileKey = namesArr.get(0) as any;
+const names = verifiedDoc.catalog.lookup(PDFName.of('Names'), PDFDict);
+const embeddedFiles = names.lookup(PDFName.of('EmbeddedFiles'), PDFDict);
+const namesArr = embeddedFiles.lookup(PDFName.of('Names'), PDFArray);
+const fileKey = namesArr.lookup(0, PDFString, PDFHexString);
 assert.strictEqual(fileKey.decodeText(), 'factur-x.xml', 'Embedded file key is exactly factur-x.xml');
 
 // 4. Verify FileSpec dictionary entries (/F, /UF, /AFRelationship)
-const fileSpec = verifiedDoc.context.lookup(namesArr.get(1)) as any;
-const fEntry = fileSpec.lookup(PDFName.of('F')) as any;
-const ufEntry = fileSpec.lookup(PDFName.of('UF')) as any;
-const afRelEntry = fileSpec.lookup(PDFName.of('AFRelationship')) as any;
+const fileSpec = verifiedDoc.context.lookup(namesArr.get(1), PDFDict);
+const fEntry = fileSpec.lookup(PDFName.of('F'), PDFString, PDFHexString);
+const ufEntry = fileSpec.lookup(PDFName.of('UF'), PDFString, PDFHexString);
+const afRelEntry = fileSpec.lookup(PDFName.of('AFRelationship'), PDFName);
 
 assert.strictEqual(fEntry.decodeText(), 'factur-x.xml', 'FileSpec /F is factur-x.xml');
 assert.strictEqual(ufEntry.decodeText(), 'factur-x.xml', 'FileSpec /UF is factur-x.xml');

@@ -13,7 +13,7 @@ export interface CompanyInfo {
   zip: string;
   country: string;
   vatNumber: string;
-  isPublicEntity: boolean; // SIRET starts with 1 or 2 (public administration)
+  isPublicEntity: boolean;
   naf: string;
   legalForm: string;
   active: boolean;
@@ -34,6 +34,9 @@ interface APIResult {
   nature_juridique: string;
   activite_principale: string;
   etat_administratif: string;
+  complements?: {
+    est_service_public?: boolean;
+  };
   siege: {
     siret: string;
     adresse: string;
@@ -60,12 +63,16 @@ function computeVatNumber(siren: string): string {
 }
 
 /**
- * Detect if a SIRET belongs to a public entity.
- * French public entities have a SIREN starting with 1 or 2.
+ * Detect if a company belongs to the French public sector using official INSEE
+ * metadata returned by API Recherche Entreprises (`est_service_public` and
+ * `nature_juridique`: 7xxx = public-law entities, 4xxx = public EPICs).
  */
-function isPublicSiret(siret: string): boolean {
-  const firstChar = siret.charAt(0);
-  return firstChar === '1' || firstChar === '2';
+function detectPublicEntity(company: APIResult): boolean {
+  if (company.complements?.est_service_public === true) {
+    return true;
+  }
+  const legalForm = company.nature_juridique || '';
+  return legalForm.startsWith('7') || legalForm.startsWith('4');
 }
 
 /**
@@ -115,7 +122,7 @@ export async function lookupSiret(siret: string): Promise<CompanyInfo | null> {
       zip,
       country: 'FR',
       vatNumber: computeVatNumber(siren),
-      isPublicEntity: isPublicSiret(cleanSiret),
+      isPublicEntity: detectPublicEntity(company),
       naf: company.activite_principale || '',
       legalForm: company.nature_juridique || '',
       active: company.etat_administratif === 'A',

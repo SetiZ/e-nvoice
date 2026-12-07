@@ -6,7 +6,7 @@ import { translations, type Language } from './i18n.ts';
 import { WEBMCP_TOOLS } from './utils/webMcp.ts';
 import { generateFacturXXml } from './utils/facturx.ts';
 import { validateInvoiceData } from './utils/invoiceValidation.ts';
-import { submitToChorusPro, type ChorusSubmitResponse } from './utils/chorusClient.ts';
+import { submitToChorusPro, fetchChorusServices, type ChorusSubmitResponse } from './utils/chorusClient.ts';
 import { lookupSiret, type CompanyInfo } from './utils/siretLookup.ts';
 import './index.css';
 
@@ -18,6 +18,7 @@ const loadPdfGenerator = async () => {
 
 const SELLER_STORAGE_KEY = 'envoice_seller_profile_v1';
 const CHORUS_WORKER_KEY = 'envoice_chorus_worker_url';
+const CHORUS_WORKER_API_KEY_SESSION = 'envoice_chorus_worker_api_key';
 
 const initialParty: Party = {
   name: '',
@@ -91,7 +92,14 @@ function App() {
       return '';
     }
   });
-  const [chorusIsMock, setChorusIsMock] = useState(true);
+  const [chorusWorkerApiKey, setChorusWorkerApiKey] = useState<string>(() => {
+    try {
+      return sessionStorage.getItem(CHORUS_WORKER_API_KEY_SESSION) || '';
+    } catch {
+      return '';
+    }
+  });
+  const [chorusIsMock, setChorusIsMock] = useState(false);
   const [isSubmittingChorus, setIsSubmittingChorus] = useState(false);
   const [chorusResult, setChorusResult] = useState<ChorusSubmitResponse | null>(null);
   const [chorusError, setChorusError] = useState<string | null>(null);
@@ -109,8 +117,17 @@ function App() {
   const [servicesLoading, setServicesLoading] = useState(false);
   const [serviceInputMode, setServiceInputMode] = useState<'select' | 'manual'>('select');
 
-  // Auto-save seller profile to localStorage
+  const [hasCustomSellerProfile, setHasCustomSellerProfile] = useState<boolean>(() => {
+    try {
+      return Boolean(localStorage.getItem(SELLER_STORAGE_KEY));
+    } catch {
+      return false;
+    }
+  });
+
+  // Auto-save seller profile to localStorage only after user edits it
   useEffect(() => {
+    if (!hasCustomSellerProfile) return;
     try {
       if (invoice.seller && invoice.seller.name) {
         localStorage.setItem(SELLER_STORAGE_KEY, JSON.stringify(invoice.seller));
@@ -118,9 +135,7 @@ function App() {
     } catch (e) {
       console.warn('Failed to save seller profile to localStorage', e);
     }
-  }, [invoice.seller]);
-
-  const hasCustomSellerProfile = Boolean(invoice.seller && invoice.seller.name);
+  }, [invoice.seller, hasCustomSellerProfile]);
 
   const currSymbol = (() => {
     switch (invoice.currency || 'EUR') {
@@ -133,6 +148,7 @@ function App() {
   })();
 
   const handleSellerChange = (field: keyof Party, value: string) => {
+    setHasCustomSellerProfile(true);
     setInvoice(prev => ({ ...prev, seller: { ...prev.seller, [field]: value } }));
   };
 
@@ -175,12 +191,33 @@ function App() {
       } catch (e) {
         console.warn(e);
       }
+      setHasCustomSellerProfile(false);
       setInvoice(prev => ({
         ...prev,
         seller: { ...initialParty, country: 'FR' }
       }));
     }
   };
+
+  // Load Chorus Pro services for a public entity SIRET (declared before handleSiretLookup)
+  const loadChorusServices = useCallback(async (siret: string) => {
+    if (!chorusWorkerUrl) return;
+    setServicesLoading(true);
+    try {
+      const services = await fetchChorusServices(chorusWorkerUrl, siret, {
+        workerApiKey: chorusWorkerApiKey,
+        isMock: chorusIsMock
+      });
+      if (services.length > 0) {
+        setChorusServices(services);
+        setServiceInputMode('select');
+      }
+    } catch (err) {
+      console.warn('Services lookup error:', err);
+    } finally {
+      setServicesLoading(false);
+    }
+  }, [chorusWorkerUrl, chorusWorkerApiKey, chorusIsMock]);
 
   // SIRET Autofill — lookup buyer company info
   const handleSiretLookup = useCallback(async () => {
@@ -236,30 +273,7 @@ function App() {
     } finally {
       setSiretLoading(false);
     }
-  }, [invoice.buyer.siret, chorusWorkerUrl, t]);
-
-  // Load Chorus Pro services for a public entity SIRET
-  const loadChorusServices = async (siret: string) => {
-    if (!chorusWorkerUrl) return;
-    setServicesLoading(true);
-    try {
-      const cleanUrl = chorusWorkerUrl.replace(/\/+$/, '');
-      const res = await fetch(`${cleanUrl}/api/chorus/services/${encodeURIComponent(siret)}`);
-      if (!res.ok) {
-        console.warn('Services lookup failed:', res.status);
-        return;
-      }
-      const data = await res.json();
-      if (data.services && data.services.length > 0) {
-        setChorusServices(data.services);
-        setServiceInputMode('select');
-      }
-    } catch (err) {
-      console.warn('Services lookup error:', err);
-    } finally {
-      setServicesLoading(false);
-    }
-  };
+  }, [invoice.buyer.siret, chorusWorkerUrl, loadChorusServices, t]);
 
   const handleExportXml = () => {
     try {
@@ -291,9 +305,17 @@ function App() {
           // ignore
         }
       }
+      if (chorusWorkerApiKey) {
+        try {
+          sessionStorage.setItem(CHORUS_WORKER_API_KEY_SESSION, chorusWorkerApiKey);
+        } catch {
+          // ignore
+        }
+      }
       const res = await submitToChorusPro(chorusWorkerUrl, {
         invoice,
-        isMock: chorusIsMock
+        isMock: chorusIsMock,
+        workerApiKey: chorusWorkerApiKey
       });
       setChorusResult(res);
     } catch (err) {
@@ -1200,6 +1222,18 @@ console.log(result);`}
                       placeholder={t.chorusWorkerUrlPlaceholder}
                       value={chorusWorkerUrl}
                       onChange={e => setChorusWorkerUrl(e.target.value)}
+                    />
+                  </div>
+
+                  <div className="form-group" style={{ marginBottom: '0.5rem' }}>
+                    <label htmlFor="chorus-worker-api-key" style={{ fontSize: '0.85rem' }}>{t.chorusWorkerApiKeyLabel}</label>
+                    <input
+                      id="chorus-worker-api-key"
+                      type="password"
+                      placeholder={t.chorusWorkerApiKeyPlaceholder}
+                      value={chorusWorkerApiKey}
+                      onChange={e => setChorusWorkerApiKey(e.target.value)}
+                      autoComplete="off"
                     />
                   </div>
 

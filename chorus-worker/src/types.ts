@@ -4,6 +4,10 @@ export interface Env {
   CHORUS_API_BASE_URL?: string;
   CHORUS_CLIENT_ID?: string;
   CHORUS_CLIENT_SECRET?: string;
+  CHORUS_TECH_LOGIN?: string;
+  CHORUS_TECH_PASSWORD?: string;
+  CHORUS_CPRO_ACCOUNT?: string; // Optional pre-formatted "login:password" or base64
+  WORKER_API_KEY?: string; // Shared secret required in Authorization: Bearer <key>
   CORS_ORIGIN?: string;
   ALLOW_MOCK_FALLBACK?: string;
   TOKEN_KV?: {

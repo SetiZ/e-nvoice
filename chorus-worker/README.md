@@ -3,11 +3,14 @@
 Cloudflare Worker assurant le rôle de proxy sécurisé vers l'API Chorus Pro PISTE pour la transmission automatique de factures Factur-X / EN 16931.
 
 ## 🚀 Fonctionnalités
-- **OAuth2 Client Credentials** automatique avec l'API PISTE AIFE (`/oauth/token`)
-- **Cache de token** (in-memory + KV Cloudflare)
-- **Soumission directe de factures** (`POST /api/chorus/submit`)
-- **Consultation de statut de traitement** (`GET /api/chorus/status/:idFlux`)
-- **Mode Bac à sable / Simulation** intégré pour tester sans identifiants
+- **OAuth2 Client Credentials** automatique avec l'API PISTE AIFE (`/api/oauth/token`)
+- **En-tête `cpro-account`** (`base64(login:password)`) pour le compte technique Chorus Pro
+- **Cache de token** (in-memory + KV Cloudflare avec marge d'expiration)
+- **Authentification appelant** (`Authorization: Bearer <WORKER_API_KEY>`)
+- **Soumission directe de factures** (`POST /api/chorus/submit` → `/cpro/factures/v1/deposer/flux`)
+- **Consultation de statut** (`GET /api/chorus/status/:identifiantFactureCPP` → `/cpro/factures/v1/consulter/fournisseur`)
+- **Annuaire des services** (`GET /api/chorus/services/:siret` → `/cpro/structures/v1/rechercher` + `/rechercher/services`)
+- **Mode Simulation** explicite (via `isMock: true` et `ALLOW_MOCK_FALLBACK = "true"`)
 
 ## ⚙️ Configuration & Secrets
 
@@ -18,6 +21,13 @@ cd chorus-worker
 # Identifiants PISTE AIFE
 wrangler secret put CHORUS_CLIENT_ID
 wrangler secret put CHORUS_CLIENT_SECRET
+
+# Compte technique Chorus Pro (header cpro-account)
+wrangler secret put CHORUS_TECH_LOGIN
+wrangler secret put CHORUS_TECH_PASSWORD
+
+# Clé secrète protégeant votre Worker
+wrangler secret put WORKER_API_KEY
 
 # (Optionnel) Créer un namespace KV pour le cache de token
 wrangler kv:namespace create "TOKEN_KV"

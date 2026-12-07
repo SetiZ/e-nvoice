@@ -11,7 +11,7 @@ Pour qu'une facture soit acceptée et payée par une administration publique san
 | Champ e-nvoice | Balise Factur-X / EN 16931 | Obligatoire ? | Rôle dans le traitement comptable |
 | :--- | :--- | :--- | :--- |
 | **SIRET Destinataire** | `<ram:BuyerTradeParty>` | **Oui (100%)** | Identifie légalement l'entité publique acheteuse. |
-| **Code Service Exécutant** | `<ram:DefinedTradeContact><ram:DepartmentName>` (BT-10) | **Oui pour l'État & les grandes structures** | Aiguille la facture vers le bon bureau comptable interne. |
+| **Code Service Exécutant** | `<ram:DefinedTradeContact><ram:DepartmentName>` (convention Chorus Pro) | **Oui pour l'État & les grandes structures** | Aiguille la facture vers le bon bureau comptable interne. |
 | **Engagement Juridique (EJ)** | `<ram:BuyerOrderReferencedDocument>` (BT-13) | **Oui pour l'État & recommandé pour tous** | Lie la facture à la réservation budgétaire officielle. |
 
 ---
@@ -124,6 +124,13 @@ cd chorus-worker
 # Renseignez les identifiants obtenus à l'étape 2 sur PISTE
 wrangler secret put CHORUS_CLIENT_ID
 wrangler secret put CHORUS_CLIENT_SECRET
+
+# Renseignez les identifiants de votre compte technique Chorus Pro (header cpro-account)
+wrangler secret put CHORUS_TECH_LOGIN
+wrangler secret put CHORUS_TECH_PASSWORD
+
+# Clé API protégeant l'accès à votre Worker proxy (envoyée en Bearer depuis e-nvoice)
+wrangler secret put WORKER_API_KEY
 ```
 
 ### 2. Déployer sur Cloudflare
