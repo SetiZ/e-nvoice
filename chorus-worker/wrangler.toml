@@ -1,0 +1,26 @@
+name = "e-nvoice-chorus-proxy"
+main = "src/index.ts"
+compatibility_date = "2024-09-01"
+
+[vars]
+ENVIRONMENT = "sandbox"
+# Endpoints par défaut PISTE AIFE (Sandbox)
+# Pour la production :
+#   CHORUS_TOKEN_URL = "https://oauth.piste.gouv.fr/api/oauth/token"
+#   CHORUS_API_BASE_URL = "https://api.piste.gouv.fr/cpro/factures/v1"
+CHORUS_TOKEN_URL = "https://sandbox-oauth.piste.gouv.fr/api/oauth/token"
+CHORUS_API_BASE_URL = "https://sandbox-api.piste.gouv.fr/cpro/factures/v1"
+CORS_ORIGIN = "https://e-nvoice.pages.dev"
+ALLOW_MOCK_FALLBACK = "false"
+
+# Secrets obligatoires à configurer via `wrangler secret put`:
+#   CHORUS_CLIENT_ID
+#   CHORUS_CLIENT_SECRET
+#   CHORUS_TECH_LOGIN
+#   CHORUS_TECH_PASSWORD
+#   WORKER_API_KEY
+
+# KV namespace pour le cache des tokens d'authentification OAuth2 (optionnel, fallback en mémoire si non configuré)
+# [[kv_namespaces]]
+# binding = "TOKEN_KV"
+# id = "<VOTRE_KV_ID>"
